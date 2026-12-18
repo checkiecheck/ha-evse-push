@@ -1,0 +1,23 @@
+test_webhook:
+  name: Test webhook
+  description: >
+    Render en verstuur de laatste sessie (of een fictieve payload) naar het
+    endpoint. Met dry_run wordt alleen gerenderd en gelogd.
+  fields:
+    dry_run:
+      name: Dry run
+      description: Alleen renderen en loggen, niets versturen.
+      required: false
+      example: true
+      selector:
+        boolean:
+
+resend_session:
+  name: Hertest sessie
+  description: Handmatige retry van de wachtrij met dezelfde session_id.
+  fields: {}
+
+mark_delivered:
+  name: Markeer afgeleverd
+  description: Handmatig afvinken van de wachtrij (bij endpoint-onderhoud).
+  fields: {}

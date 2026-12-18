@@ -1,0 +1,13 @@
+{
+  "domain": "evse_push",
+  "name": "EVSE Push",
+  "codeowners": ["@checkiecheck"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/checkiecheck/ha-evse-push",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/checkiecheck/ha-evse-push/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
