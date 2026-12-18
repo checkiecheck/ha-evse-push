@@ -1,5 +1,9 @@
 # ha-evse-push
 
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+[![Version](https://img.shields.io/github/v/release/checkiecheck/ha-evse-push)](https://github.com/checkiecheck/ha-evse-push/releases)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=checkiecheck&repository=ha-evse-push&category=integration)
+
 Home Assistant custom integration die EV-laadsessies met MID-meterstanden naar
 een configureerbaar webhook-endpoint pusht, conform het sessiecontract:
 
@@ -22,8 +26,9 @@ een configureerbaar webhook-endpoint pusht, conform het sessiecontract:
 
 ## Installatie (HACS)
 
-Repo toevoegen als custom repository in HACS, daarna "EVSE Push" installeren
-en Home Assistant herstarten.
+Klik op de HACS-button bovenaan deze pagina, of voeg handmatig toe als custom
+repository: `https://github.com/checkiecheck/ha-evse-push` (categorie:
+integration). Daarna "EVSE Push" installeren en Home Assistant herstarten.
 
 ## Setup (config flow)
 
