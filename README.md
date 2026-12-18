@@ -20,39 +20,47 @@ een configureerbaar webhook-endpoint pusht, conform het sessiecontract:
   persist-moment); HA-restart herstelt open sessies (`incomplete: true` als de
   stekker al weg was).
 
+## Installatie (HACS)
+
+Repo toevoegen als custom repository in HACS, daarna "EVSE Push" installeren
+en Home Assistant herstarten.
+
 ## Setup (config flow)
 
-1. Endpoint: URL, auth-header + token, timeout, retries.
+1. Endpoint: URL, auth-header + token, timeout.
 2. EVSE-entities: `EV Plug State` en `StateID` (SmartEVSE v3 via MQTT).
-3. Meter-entity: cumulatieve import-stand (auto-detectie op
-   `device_class: energy` + `state_class: total_increasing`).
+3. Meter-entity: cumulatieve import-stand (`device_class: energy`,
+   `state_class: total_increasing`).
 4. Meta: `evse_id` en `meter_serial` (auto uit device-info, fallback handmatig).
+
+## Services
+
+- `evse_push.test_webhook` — laatste sessie pushen, `dry_run: true` rendert alleen.
+- `evse_push.resend_session` — wachtrij handmatig retryen (zelfde session_id).
+- `evse_push.mark_delivered` — wachtrij afvinken na endpoint-onderhoud.
 
 ## Dev-loop
 
 ```bash
-# L1 unit tests (geen HA nodig)
 pip install -r requirements_test.txt
-pytest tests/test_statemachine.py -v
-
-# Alle tests
-pytest tests/ -v
-
-# Eén scenario reproduceren
-pytest tests/test_statemachine.py::TestMachine::test_happy_path -v
+pytest tests/ -v                              # alle tests (CI doet dit ook)
+pytest tests/test_statemachine.py -v          # alleen L1, geen HA nodig
+pytest tests/test_statemachine.py::TestMachine::test_happy_path -v   # één scenario
 ```
+
+Elke falende test is met één `pytest -k` lokaal te reproduceren.
 
 ## Payload
 
 Zie `tests/golden/session_push.json` voor de exacte contractvorm. Optionele
-velden: `stale` (bool), `incomplete` (bool), `meter_start_at`/`meter_end_at`,
-`duration_s`.
+velden: `stale` (bool), `incomplete` (bool), `duration_s`.
 
-Respons: 201 = nieuw, 200 = al bekend, 4xx = geen retry (structureel),
+Endpoint-respons: 201 = nieuw, 200 = al bekend, 4xx = geen retry (structureel),
 5xx/timeout = retry met exponentieel schema (1m, 5m, 15m).
 
 ## Status
 
-Slice 1 (state machine + push + 0-kWh-filter) en de durable outbox zijn
-uitgewerkt; L1-tests + payload-golden-file aanwezig. Volgende slices:
-config flow-verfijning met auto-detectie, L2 restart-hersteltests, services.
+Slice 1 + 2 gedekt: state machine, coordinator, durable outbox, pusher,
+config flow, services, diagnostics, L1-tests + golden payload, CI. Open:
+auto-detectie/ranking in config flow, L2 restart-hersteltests met
+pytest-homeassistant-custom-component, multi-EVSE (hoofd/sub).

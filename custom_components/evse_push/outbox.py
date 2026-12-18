@@ -1,9 +1,9 @@
-"""Durable outbox — persist per intent, not per attempt (section 8.3).
+"""Durable outbox — persist per intent, not per attempt (sectie 8.3).
 
-Storage layout (.storage/evse_push per config entry):
+Storage layout (.storage/evse_push.<entry_id>):
 {
   "active_session": {...} | null,
-  "pending": [{"payload": {...}, "attempts": n, "next_attempt_at": iso}]
+  "pending": [{"payload": {...}, "attempts": n, "next_attempt_at": ts}]
 }
 """
 
@@ -57,7 +57,10 @@ class Outbox:
 
     @callback
     def pop_ready(self, now_ts: float) -> list[dict[str, Any]]:
-        ready = [i for i in self._data["pending"] if i["next_attempt_at"] is None or i["next_attempt_at"] <= now_ts]
+        ready = [
+            i for i in self._data["pending"]
+            if i["next_attempt_at"] is None or i["next_attempt_at"] <= now_ts
+        ]
         for item in ready:
             self._data["pending"].remove(item)
         self._save()
@@ -70,6 +73,12 @@ class Outbox:
         if item["attempts"] < len(RETRY_SCHEDULE):
             item["next_attempt_at"] = RETRY_SCHEDULE[item["attempts"] - 1]
         self._data["pending"].append(item)
+        self._save()
+
+    @callback
+    def clear_pending(self) -> None:
+        """mark_delivered service: manually clear the queue."""
+        self._data["pending"] = []
         self._save()
 
     @property

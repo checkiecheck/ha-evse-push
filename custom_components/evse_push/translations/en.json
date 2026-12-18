@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Endpoint",
+        "description": "Webhook endpoint that charging sessions are pushed to.",
+        "data": {
+          "url": "URL",
+          "auth_header": "Auth header name",
+          "auth_token": "Auth token (from secrets)",
+          "timeout": "Timeout (s)"
+        }
+      },
+      "entities": {
+        "title": "Entities",
+        "description": "EVSE sensors via MQTT and the MID meter (cumulative import).",
+        "data": {
+          "evse_state_entity": "EVSE plug state (EV Plug State)",
+          "evse_charge_entity": "EVSE charge state (StateID)",
+          "meter_entity": "kWh meter entity (energy, total_increasing)"
+        }
+      },
+      "meta": {
+        "title": "Identification",
+        "description": "Filled automatically from device info when left empty.",
+        "data": {
+          "evse_id": "EVSE id",
+          "meter_serial": "Meter serial number"
+        }
+      }
+    }
+  },
+  "services": {
+    "test_webhook": {
+      "name": "Test webhook",
+      "description": "Render and send the last session; dry_run only renders and logs.",
+      "fields": {
+        "dry_run": { "name": "Dry run", "description": "Do not actually send." }
+      }
+    },
+    "resend_session": {
+      "name": "Resend session",
+      "description": "Retry the queue with the same session_id."
+    },
+    "mark_delivered": {
+      "name": "Mark delivered",
+      "description": "Manually clear the queue (during endpoint maintenance)."
+    }
+  }
+}

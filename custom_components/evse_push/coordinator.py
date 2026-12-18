@@ -1,4 +1,4 @@
-"""Coordinator: wires the pure state machine to HA state events (section 8.2).
+"""Coordinator: wires the pure state machine to HA state events (sectie 8.2).
 
 Flow: PLUGGED -> CHARGING opens and persists the session; unplug triggers
 homeassistant.update_entity on the meter, then CLOSING -> meter_end closes.
@@ -61,9 +61,10 @@ class EvsePushCoordinator:
         self.machine = SessionMachine()
         self._stale = False
         self._unsubscribe = []
+        self.last_payload: dict[str, Any] | None = None
 
     async def async_start(self) -> None:
-        """Restart recovery (section 8.3), then subscribe to state events."""
+        """Restart recovery (sectie 8.3), then subscribe to state events."""
         stored = await self.outbox.async_load()
         active = stored.get("active_session")
         if active:
@@ -85,7 +86,8 @@ class EvsePushCoordinator:
                 await self._finalize(incomplete=True)
         self._unsubscribe.append(
             async_track_state_change_event(
-                self.hass, [self.config[CONF_EVSE_STATE_ENTITY], self.config[CONF_EVSE_CHARGE_ENTITY]],
+                self.hass,
+                [self.config[CONF_EVSE_STATE_ENTITY], self.config[CONF_EVSE_CHARGE_ENTITY]],
                 self._on_state,
             )
         )
@@ -169,7 +171,9 @@ class EvsePushCoordinator:
         state: State | None = self.hass.states.get(self.config[CONF_METER_ENTITY])
         if state is None or state.state in ("unknown", "unavailable"):
             raise RuntimeError(f"meter entity unavailable: {self.config[CONF_METER_ENTITY]}")
-        return energy_kwh_to_wh(float(state.state), state.attributes.get("unit_of_measurement", "kWh"))
+        return energy_kwh_to_wh(
+            float(state.state), state.attributes.get("unit_of_measurement", "kWh")
+        )
 
     async def _finalize(self, incomplete: bool) -> None:
         meter_end_wh = self._read_meter_wh()
@@ -198,16 +202,22 @@ class EvsePushCoordinator:
             _LOGGER.warning("0-kWh session dropped (not pushed): %s", payload)
             return
 
-        result: PushResult = await push_session(
+        self.last_payload = payload
+        await self.push_now(payload)
+
+    async def push_now(self, payload: dict[str, Any]) -> PushResult:
+        """Single push; retryable failures go to the outbox (same session_id)."""
+        result = await push_session(
             self.config["url"], payload,
             self.config.get("auth_header"), self.config.get("auth_token"),
             self.config.get("timeout", 10),
         )
         if not result.delivered and result.retryable:
             self.outbox.enqueue(payload)
+        return result
 
     async def async_retry_pending(self) -> None:
         for item in self.outbox.pop_ready(time.time()):
-            result = await push_session(self.config["url"], item["payload"])
+            result = await self.push_now(item["payload"])
             if not result.delivered and result.retryable:
                 self.outbox.requeue(item)

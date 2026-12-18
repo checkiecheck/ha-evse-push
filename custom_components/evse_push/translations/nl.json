@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Endpoint",
+        "description": "Webhook-endpoint waar laadsessies naartoe worden gepusht.",
+        "data": {
+          "url": "URL",
+          "auth_header": "Auth header-naam",
+          "auth_token": "Auth token (uit secrets)",
+          "timeout": "Timeout (s)"
+        }
+      },
+      "entities": {
+        "title": "Entities",
+        "description": "EVSE-sensors via MQTT en de MID-meter (cumulatieve importstand).",
+        "data": {
+          "evse_state_entity": "EVSE stekker-state (EV Plug State)",
+          "evse_charge_entity": "EVSE laad-state (StateID)",
+          "meter_entity": "kWh-meter entity (energy, total_increasing)"
+        }
+      },
+      "meta": {
+        "title": "Identificatie",
+        "description": "Wordt automatisch uit de device-info gehaald indien leeg.",
+        "data": {
+          "evse_id": "EVSE id",
+          "meter_serial": "Meter serienummer"
+        }
+      }
+    }
+  },
+  "services": {
+    "test_webhook": {
+      "name": "Test webhook",
+      "description": "Render en verstuur de laatste sessie; dry_run rendert alleen en logt.",
+      "fields": {
+        "dry_run": { "name": "Dry run", "description": "Niet daadwerkelijk versturen." }
+      }
+    },
+    "resend_session": {
+      "name": "Hertest sessie",
+      "description": "Retry van de wachtrij met dezelfde session_id."
+    },
+    "mark_delivered": {
+      "name": "Markeer afgeleverd",
+      "description": "Wachtrij handmatig afvinken (bij endpoint-onderhoud)."
+    }
+  }
+}
