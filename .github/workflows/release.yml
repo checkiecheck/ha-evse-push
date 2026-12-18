@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read version from manifest
+        id: version
+        run: echo "version=$(jq -r .version custom_components/evse_push/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: Create tag and release if missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}"
+          if gh api "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG bestaat al, release wordt (her)gegenereerd"
+          else
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+          gh release create "$TAG" --generate-notes --title "$TAG" || \
+            gh release edit "$TAG" --notes "$(gh release view "$TAG" --json notes --jq .notes)"
