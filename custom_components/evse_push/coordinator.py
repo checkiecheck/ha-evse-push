@@ -2,6 +2,10 @@
 
 Flow: PLUGGED -> CHARGING opens and persists the session; unplug triggers
 homeassistant.update_entity on the meter, then CLOSING -> meter_end closes.
+
+Stroomuitval/boot (besluit ronde 5): als de meter (nog) geen waarde heeft,
+blijft de sessie in CLOSING en wordt gereetryd zodra de meter een state
+krijgt, of na een timer-fallback met stale: true.
 """
 
 from __future__ import annotations
@@ -13,7 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
 from .const import (
     CONF_EVSE_CHARGE_ENTITY,
@@ -43,6 +47,8 @@ from .statemachine import Session, SessionMachine, energy_kwh_to_wh, session_kwh
 
 _LOGGER = logging.getLogger(__name__)
 
+METER_RETRY_S = 30  # fallback-timer als de meter stil blijft
+
 
 def utc_now_iso() -> str:
     return datetime.now(UTC).isoformat()
@@ -61,6 +67,7 @@ class EvsePushCoordinator:
         self.machine = SessionMachine()
         self._stale = False
         self._unsubscribe = []
+        self._retry_timer = None
         self.last_payload: dict[str, Any] | None = None
 
     async def async_start(self) -> None:
@@ -82,14 +89,15 @@ class EvsePushCoordinator:
                 charging=charging,
             )
             if state.value == "closing":
-                _LOGGER.warning("open session found after restart with plug disconnected: closing incomplete")
+                _LOGGER.warning("open session after restart with plug disconnected: closing incomplete")
                 await self._finalize(incomplete=True)
+        entities = [
+            self.config[CONF_EVSE_STATE_ENTITY],
+            self.config[CONF_EVSE_CHARGE_ENTITY],
+            self.config[CONF_METER_ENTITY],
+        ]
         self._unsubscribe.append(
-            async_track_state_change_event(
-                self.hass,
-                [self.config[CONF_EVSE_STATE_ENTITY], self.config[CONF_EVSE_CHARGE_ENTITY]],
-                self._on_state,
-            )
+            async_track_state_change_event(self.hass, entities, self._on_state)
         )
 
     @callback
@@ -112,6 +120,12 @@ class EvsePushCoordinator:
         elif entity_id == self.config[CONF_EVSE_CHARGE_ENTITY]:
             if value == STATEID_CHARGING:
                 self._on_charging()
+        elif entity_id == self.config[CONF_METER_ENTITY]:
+            # Meter kwam beschikbaar (bv. na stroomuitval/MQTT-herstel):
+            # een open CLOSING-sessie nu afronden.
+            if self.machine.state.value == "closing" and self._meter_available():
+                self._cancel_retry_timer()
+                await self._finalize(incomplete=False)
 
     # -- transitions ----------------------------------------------------
     @callback
@@ -120,11 +134,15 @@ class EvsePushCoordinator:
             return
         started_at = utc_now_iso()
         evse_id = self.config.get(CONF_EVSE_ID) or self.config[CONF_EVSE_STATE_ENTITY]
+        meter_start_wh = self._read_meter_wh()
+        if meter_start_wh is None:
+            _LOGGER.warning("meter unavailable at plug-in; session start deferred until meter is available")
+            return
         self.machine.on_plug_connected(
             Session(
                 session_id=make_session_id(evse_id, started_at),
                 started_at=started_at,
-                meter_start_wh=self._read_meter_wh(),
+                meter_start_wh=meter_start_wh,
                 evse_id=evse_id,
                 meter_serial=self.config.get(CONF_METER_SERIAL, ""),
             )
@@ -167,16 +185,30 @@ class EvsePushCoordinator:
             _LOGGER.warning("meter refresh failed, using last known value (stale): %s", err)
         await self._finalize(incomplete=False)
 
-    def _read_meter_wh(self) -> int:
-        state: State | None = self.hass.states.get(self.config[CONF_METER_ENTITY])
-        if state is None or state.state in ("unknown", "unavailable"):
-            raise RuntimeError(f"meter entity unavailable: {self.config[CONF_METER_ENTITY]}")
+    def _meter_available(self) -> bool:
+        value = self._state_value(self.config[CONF_METER_ENTITY])
+        return value is not None and value not in ("unknown", "unavailable")
+
+    def _read_meter_wh(self) -> int | None:
+        """None als de meter (nog) geen bruikbare waarde heeft — geen exceptie."""
+        if not self._meter_available():
+            return None
+        state: State = self.hass.states.get(self.config[CONF_METER_ENTITY])
         return energy_kwh_to_wh(
             float(state.state), state.attributes.get("unit_of_measurement", "kWh")
         )
 
     async def _finalize(self, incomplete: bool) -> None:
         meter_end_wh = self._read_meter_wh()
+        if meter_end_wh is None:
+            # Besluit ronde 5: wacht tot de meter weer een waarde geeft.
+            _LOGGER.warning(
+                "meter unavailable, session stays in CLOSING and retries on meter update (max stale fallback %ss)",
+                METER_RETRY_S,
+            )
+            self._schedule_meter_retry()
+            return
+        self._cancel_retry_timer()
         session = self.machine.on_meter_end(meter_end_wh)
         self.outbox.clear_active_session()
 
@@ -204,6 +236,25 @@ class EvsePushCoordinator:
 
         self.last_payload = payload
         await self.push_now(payload)
+
+    @callback
+    def _schedule_meter_retry(self) -> None:
+        """Fallback-timer: na METER_RETRY_S opnieuw proberen (stale)."""
+        self._cancel_retry_timer()
+
+        async def _retry(_now) -> None:
+            self._retry_timer = None
+            if self.machine.state.value == "closing":
+                self._stale = True
+                await self._finalize(incomplete=False)
+
+        self._retry_timer = async_call_later(self.hass, METER_RETRY_S, _retry)
+
+    @callback
+    def _cancel_retry_timer(self) -> None:
+        if self._retry_timer is not None:
+            self._retry_timer()
+            self._retry_timer = None
 
     async def push_now(self, payload: dict[str, Any]) -> PushResult:
         """Single push; retryable failures go to the outbox (same session_id)."""
