@@ -7,7 +7,7 @@
         "data": {
           "url": "URL",
           "auth_header": "Auth header-naam",
-          "auth_token": "Auth token (uit secrets)",
+          "auth_token": "Auth token (secrets)",
           "timeout": "Timeout (s)"
         }
       },
@@ -26,6 +26,13 @@
         "data": {
           "evse_id": "EVSE id",
           "meter_serial": "Meter serienummer"
+        }
+      },
+      "template": {
+        "title": "Payload-template",
+        "description": "Jinja-template met placeholders ({{ session_id }}, {{ meter_start_wh }}, ...). Moet geldige JSON renderen.",
+        "data": {
+          "payload_template": "Payload-template (JSON + Jinja)"
         }
       }
     }

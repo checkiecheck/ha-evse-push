@@ -2,6 +2,8 @@
 
 Flow: PLUGGED -> CHARGING opens and persists the session; unplug triggers
 homeassistant.update_entity on the meter, then CLOSING -> meter_end closes.
+Payload wordt gerenderd uit de configureerbare Jinja-template (zoals de
+ESP32-webhookoplossing met {{placeholders}}).
 
 Stroomuitval/boot (besluit ronde 5): als de meter (nog) geen waarde heeft,
 blijft de sessie in CLOSING en wordt gereetryd zodra de meter een state
@@ -11,6 +13,7 @@ krijgt, of na een timer-fallback met stale: true.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import time
 from datetime import UTC, datetime
@@ -18,6 +21,7 @@ from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.helpers.template import Template
 
 from .const import (
     CONF_EVSE_CHARGE_ENTITY,
@@ -26,11 +30,9 @@ from .const import (
     CONF_METER_ENTITY,
     CONF_METER_SERIAL,
     CONF_SETTLE_TIMEOUT,
+    CONF_TEMPLATE,
     DEFAULT_SETTLE_TIMEOUT,
-    K_DURATION_S,
-    K_ENDED_AT,
-    K_INCOMPLETE,
-    K_KWH,
+    DEFAULT_TEMPLATE,
     K_METER_END_WH,
     K_METER_SERIAL,
     K_METER_START_WH,
@@ -198,6 +200,33 @@ class EvsePushCoordinator:
             float(state.state), state.attributes.get("unit_of_measurement", "kWh")
         )
 
+    def _render_payload(
+        self, session: Session, meter_end_wh: int, incomplete: bool
+    ) -> dict[str, Any] | None:
+        """Render de configureerbare Jinja-template met placeholders naar JSON."""
+        duration = time.time() - datetime.fromisoformat(session.started_at).timestamp()
+        variables = {
+            "session_id": session.session_id,
+            "evse_id": session.evse_id,
+            "meter_serial": session.meter_serial,
+            "started_at": session.started_at,
+            "ended_at": utc_now_iso(),
+            "meter_start_wh": session.meter_start_wh,
+            "meter_end_wh": meter_end_wh,
+            "kwh": session_kwh(session.meter_start_wh, meter_end_wh),
+            "duration_s": int(duration),
+            "stale": self._stale,
+            "incomplete": incomplete,
+        }
+        template_str = self.config.get(CONF_TEMPLATE) or DEFAULT_TEMPLATE
+        try:
+            rendered = Template(template_str, self.hass).async_render(variables)
+            return json.loads(rendered)
+        except (ValueError, json.JSONDecodeError) as err:
+            _LOGGER.error("payload template render failed (invalid JSON?): %s
+rendered: %s", err, rendered)
+            return None
+
     async def _finalize(self, incomplete: bool) -> None:
         meter_end_wh = self._read_meter_wh()
         if meter_end_wh is None:
@@ -212,28 +241,17 @@ class EvsePushCoordinator:
         session = self.machine.on_meter_end(meter_end_wh)
         self.outbox.clear_active_session()
 
-        duration = time.time() - datetime.fromisoformat(session.started_at).timestamp()
-        payload = {
-            K_SESSION_ID: session.session_id,
-            "evse_id": session.evse_id,
-            K_METER_SERIAL: session.meter_serial,
-            K_STARTED_AT: session.started_at,
-            K_ENDED_AT: utc_now_iso(),
-            K_METER_START_WH: session.meter_start_wh,
-            K_METER_END_WH: meter_end_wh,
-            K_KWH: session_kwh(session.meter_start_wh, meter_end_wh),
-            K_DURATION_S: int(duration),
-        }
-        if self._stale:
-            payload[K_STALE] = True
-        if incomplete:
-            payload[K_INCOMPLETE] = True
-
         if meter_end_wh <= session.meter_start_wh:
             # 0-kWh filter: never push, always a diagnostic event (never silent).
-            _LOGGER.warning("0-kWh session dropped (not pushed): %s", payload)
+            _LOGGER.warning(
+                "0-kWh session dropped (not pushed): %s-%s",
+                session.meter_start_wh, meter_end_wh,
+            )
             return
 
+        payload = self._render_payload(session, meter_end_wh, incomplete)
+        if payload is None:
+            return
         self.last_payload = payload
         await self.push_now(payload)
 

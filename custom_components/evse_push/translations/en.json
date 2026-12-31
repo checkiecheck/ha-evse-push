@@ -27,6 +27,13 @@
           "evse_id": "EVSE id",
           "meter_serial": "Meter serial number"
         }
+      },
+      "template": {
+        "title": "Payload template",
+        "description": "Jinja template with placeholders ({{ session_id }}, {{ meter_start_wh }}, ...). Must render valid JSON.",
+        "data": {
+          "payload_template": "Payload template (JSON + Jinja)"
+        }
       }
     }
   },
