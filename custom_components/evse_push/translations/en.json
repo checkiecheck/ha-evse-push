@@ -37,12 +37,51 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Endpoint",
+        "description": "Webhook endpoint that charging sessions are pushed to.",
+        "data": {
+          "url": "URL",
+          "auth_header": "Auth header name",
+          "auth_token": "Auth token (from secrets)",
+          "timeout": "Timeout (s)"
+        }
+      },
+      "entities": {
+        "title": "Entities",
+        "description": "EVSE sensors via MQTT and the MID meter (cumulative import).",
+        "data": {
+          "evse_state_entity": "EVSE plug state (EV Plug State)",
+          "evse_charge_entity": "EVSE charge state (StateID)",
+          "meter_entity": "kWh meter entity (energy, total_increasing)"
+        }
+      },
+      "meta": {
+        "title": "Identification",
+        "description": "Leave empty = read automatically from device info.",
+        "data": {
+          "evse_id": "EVSE id",
+          "meter_serial": "Meter serial number"
+        }
+      },
+      "template": {
+        "title": "Payload template",
+        "description": "Jinja template with placeholders. Must render valid JSON.",
+        "data": {
+          "payload_template": "Payload template (JSON + Jinja)"
+        }
+      }
+    }
+  },
   "services": {
     "test_webhook": {
       "name": "Test webhook",
       "description": "Render and send the last session; dry_run only renders and logs.",
       "fields": {
-        "dry_run": { "name": "Dry run", "description": "Do not actually send." }
+        "dry_run": { "name": "Dry run", "description": "Do not actually send." },
+        "fake": { "name": "Fictitious payload", "description": "Generate a fictitious session if there is no real one yet." }
       }
     },
     "resend_session": {

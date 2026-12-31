@@ -99,13 +99,40 @@ class EvsePushConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class EvsePushOptionsFlow(config_entries.OptionsFlow):
+    """Alle vier de stappen ook wijzigbaar na setup (endpoint, entities, meta, template)."""
+
     def __init__(self, entry: config_entries.ConfigEntry) -> None:
         self._entry = entry
 
+    def _current(self) -> dict[str, Any]:
+        return {**self._entry.data, **self._entry.options}
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-        # Prefill uit options (zo niet: uit data) — heropenen toont opgeslagen waarden.
-        current = {**self._entry.data, **self._entry.options}
-        schema = self.add_suggested_values_to_schema(STEP_ENDPOINT, current)
+            self._endpoint = user_input
+            return await self.async_step_entities()
+        schema = self.add_suggested_values_to_schema(STEP_ENDPOINT, self._current())
         return self.async_show_form(step_id="init", data_schema=schema)
+
+    async def async_step_entities(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is not None:
+            self._entities = user_input
+            return await self.async_step_meta()
+        schema = self.add_suggested_values_to_schema(STEP_ENTITIES, self._current())
+        return self.async_show_form(step_id="entities", data_schema=schema)
+
+    async def async_step_meta(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is not None:
+            self._meta = user_input
+            return await self.async_step_template()
+        schema = self.add_suggested_values_to_schema(STEP_META, self._current())
+        return self.async_show_form(step_id="meta", data_schema=schema)
+
+    async def async_step_template(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                title="",
+                data={**self._endpoint, **self._entities, **self._meta, **user_input},
+            )
+        schema = self.add_suggested_values_to_schema(STEP_TEMPLATE, self._current())
+        return self.async_show_form(step_id="template", data_schema=schema)

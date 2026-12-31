@@ -37,12 +37,51 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Endpoint",
+        "description": "Webhook-endpoint waar laadsessies naartoe worden gepusht.",
+        "data": {
+          "url": "URL",
+          "auth_header": "Auth header-naam",
+          "auth_token": "Auth token (secrets)",
+          "timeout": "Timeout (s)"
+        }
+      },
+      "entities": {
+        "title": "Entities",
+        "description": "EVSE-sensors via MQTT en de MID-meter (cumulatieve importstand).",
+        "data": {
+          "evse_state_entity": "EVSE stekker-state (EV Plug State)",
+          "evse_charge_entity": "EVSE laad-state (StateID)",
+          "meter_entity": "kWh-meter entity (energy, total_increasing)"
+        }
+      },
+      "meta": {
+        "title": "Identificatie",
+        "description": "Leeg laten = automatisch uit device-info.",
+        "data": {
+          "evse_id": "EVSE id",
+          "meter_serial": "Meter serienummer"
+        }
+      },
+      "template": {
+        "title": "Payload-template",
+        "description": "Jinja-template met placeholders. Moet geldige JSON renderen.",
+        "data": {
+          "payload_template": "Payload-template (JSON + Jinja)"
+        }
+      }
+    }
+  },
   "services": {
     "test_webhook": {
       "name": "Test webhook",
       "description": "Render en verstuur de laatste sessie; dry_run rendert alleen en logt.",
       "fields": {
-        "dry_run": { "name": "Dry run", "description": "Niet daadwerkelijk versturen." }
+        "dry_run": { "name": "Dry run", "description": "Niet daadwerkelijk versturen." },
+        "fake": { "name": "Fictieve payload", "description": "Genereer een fictieve sessie als er nog geen echte is." }
       }
     },
     "resend_session": {
