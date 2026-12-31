@@ -1,4 +1,8 @@
-"""Config flow: endpoint -> EVSE entities -> meter -> meta -> template (section 8.1)."""
+"""Config flow: endpoint -> EVSE entities -> meter -> meta -> template (sectie 8.1).
+
+Options flow prefillt uit entry.data/options (add_suggested_values_to_schema),
+zodat heropenen de opgeslagen waarden toont.
+"""
 
 from __future__ import annotations
 
@@ -18,8 +22,10 @@ from .const import (
     CONF_EVSE_STATE_ENTITY,
     CONF_METER_ENTITY,
     CONF_METER_SERIAL,
+    CONF_TEMPLATE,
     CONF_TIMEOUT,
     CONF_URL,
+    DEFAULT_TEMPLATE,
     DEFAULT_TIMEOUT,
     DOMAIN,
 )
@@ -48,6 +54,12 @@ STEP_META = vol.Schema({
     vol.Optional(CONF_METER_SERIAL): str,
 })
 
+STEP_TEMPLATE = vol.Schema({
+    vol.Required(CONF_TEMPLATE, default=DEFAULT_TEMPLATE): selector.TextSelector(
+        selector.TextSelectorConfig(type=selector.TextSelectorType.TEXTAREA)
+    ),
+})
+
 
 class EvsePushConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
@@ -66,11 +78,17 @@ class EvsePushConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_meta(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         if user_input is not None:
+            self._meta = user_input
+            return await self.async_step_template()
+        return self.async_show_form(step_id="meta", data_schema=STEP_META)
+
+    async def async_step_template(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        if user_input is not None:
             return self.async_create_entry(
                 title="EVSE Push",
-                data={**self._endpoint, **self._entities, **user_input},
+                data={**self._endpoint, **self._entities, **self._meta, **user_input},
             )
-        return self.async_show_form(step_id="meta", data_schema=STEP_META)
+        return self.async_show_form(step_id="template", data_schema=STEP_TEMPLATE)
 
     @staticmethod
     @callback
@@ -87,4 +105,7 @@ class EvsePushOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
-        return self.async_show_form(step_id="init", data_schema=STEP_ENDPOINT)
+        # Prefill uit options (zo niet: uit data) — heropenen toont opgeslagen waarden.
+        current = {**self._entry.data, **self._entry.options}
+        schema = self.add_suggested_values_to_schema(STEP_ENDPOINT, current)
+        return self.async_show_form(step_id="init", data_schema=schema)

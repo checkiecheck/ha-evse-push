@@ -15,7 +15,9 @@ PLATFORMS = ["sensor"]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     outbox = Outbox(hass, entry.entry_id)
-    coordinator = EvsePushCoordinator(hass, dict(entry.data), outbox)
+    # Options gaan bóven data bij conflicten.
+    config = {**entry.data, **entry.options}
+    coordinator = EvsePushCoordinator(hass, config, outbox)
     await coordinator.async_start()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     async_register_services(hass, coordinator)

@@ -20,6 +20,21 @@ DEFAULT_TIMEOUT = 10
 DEFAULT_RETRIES = 3
 DEFAULT_SETTLE_TIMEOUT = 5.0
 
+# Default payload template (Jinja, placeholders zoals in de ESP32-webhookoplossing)
+DEFAULT_TEMPLATE = """{
+  "session_id": "{{ session_id }}",
+  "evse_id": "{{ evse_id }}",
+  "meter_serial": "{{ meter_serial }}",
+  "started_at": "{{ started_at }}",
+  "ended_at": "{{ ended_at }}",
+  "meter_start_wh": {{ meter_start_wh }},
+  "meter_end_wh": {{ meter_end_wh }},
+  "kwh": {{ kwh }},
+  "duration_s": {{ duration_s }}{% if stale %},
+  "stale": true{% endif %}{% if incomplete %},
+  "incomplete": true{% endif %}
+}"""
+
 # Payload keys
 K_SESSION_ID = "session_id"
 K_EVSE_ID = "evse_id"
