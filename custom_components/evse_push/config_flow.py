@@ -56,7 +56,7 @@ STEP_META = vol.Schema({
 
 STEP_TEMPLATE = vol.Schema({
     vol.Required(CONF_TEMPLATE, default=DEFAULT_TEMPLATE): selector.TextSelector(
-        selector.TextSelectorConfig(type=selector.TextSelectorType.TEXTAREA)
+        selector.TextSelectorConfig(multiline=True)
     ),
 })
 
