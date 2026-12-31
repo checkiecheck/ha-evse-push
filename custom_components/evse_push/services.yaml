@@ -1,12 +1,20 @@
 test_webhook:
   name: Test webhook
   description: >
-    Render en verstuur de laatste sessie (of een fictieve payload) naar het
-    endpoint. Met dry_run wordt alleen gerenderd en gelogd.
+    Render en verstuur de laatste sessie naar het endpoint. Met dry_run wordt
+    alleen gerenderd en gelogd. Zonder echte sessie: gebruik fake: true voor
+    een fictieve payload.
   fields:
     dry_run:
       name: Dry run
       description: Alleen renderen en loggen, niets versturen.
+      required: false
+      example: true
+      selector:
+        boolean:
+    fake:
+      name: Fictieve payload
+      description: Genereer een fictieve sessie als er nog geen echte is (handig om het endpoint te testen).
       required: false
       example: true
       selector:

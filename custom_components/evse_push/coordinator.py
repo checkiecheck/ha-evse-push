@@ -274,6 +274,35 @@ class EvsePushCoordinator:
             self._retry_timer()
             self._retry_timer = None
 
+    def make_fake_payload(self) -> dict[str, Any] | None:
+        """Fictieve payload voor test_webhook zonder echte sessie (sectie 8.5)."""
+        started_ts = datetime.now(UTC).timestamp() - 3600
+        started_at = datetime.fromtimestamp(started_ts, UTC).isoformat()
+        evse_id = self.config.get(CONF_EVSE_ID) or self.config[CONF_EVSE_STATE_ENTITY]
+        meter_start_wh = self._read_meter_wh() or 0
+        meter_end_wh = meter_start_wh + 3500  # 3.5 kWh fictief
+        variables = {
+            "session_id": "test-" + make_session_id(evse_id, started_at),
+            "evse_id": evse_id,
+            "meter_serial": self.config.get(CONF_METER_SERIAL, ""),
+            "started_at": started_at,
+            "ended_at": utc_now_iso(),
+            "meter_start_wh": meter_start_wh,
+            "meter_end_wh": meter_end_wh,
+            "kwh": 3.5,
+            "duration_s": 3600,
+            "stale": False,
+            "incomplete": False,
+        }
+        template_str = self.config.get(CONF_TEMPLATE) or DEFAULT_TEMPLATE
+        rendered = ""
+        try:
+            rendered = Template(template_str, self.hass).async_render(variables)
+            return json.loads(rendered)
+        except (ValueError, json.JSONDecodeError) as err:
+            _LOGGER.error("fake payload render failed: %s | rendered: %s", err, rendered)
+            return None
+
     async def push_now(self, payload: dict[str, Any]) -> PushResult:
         """Single push; retryable failures go to the outbox (same session_id)."""
         result = await push_session(

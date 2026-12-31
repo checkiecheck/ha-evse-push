@@ -1,4 +1,4 @@
-"""Services: test_webhook (dry_run), resend_session, mark_delivered (sectie 8.5)."""
+"""Services: test_webhook (dry_run, fake), resend_session, mark_delivered (sectie 8.5)."""
 
 from __future__ import annotations
 
@@ -13,15 +13,23 @@ from .coordinator import EvsePushCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-TEST_WEBHOOK_SCHEMA = vol.Schema({vol.Optional("dry_run", default=False): cv.boolean})
+TEST_WEBHOOK_SCHEMA = vol.Schema({
+    vol.Optional("dry_run", default=False): cv.boolean,
+    vol.Optional("fake", default=False): cv.boolean,
+})
 
 
 @callback
 def async_register_services(hass: HomeAssistant, coordinator: EvsePushCoordinator) -> None:
     async def handle_test_webhook(call: ServiceCall) -> None:
         payload = coordinator.last_payload
+        if payload is None and call.data.get("fake"):
+            payload = coordinator.make_fake_payload()
         if payload is None:
-            _LOGGER.warning("test_webhook: no session payload available yet")
+            _LOGGER.warning(
+                "test_webhook: no session payload available yet "
+                "(call with fake: true to generate a fictitious payload)"
+            )
             return
         if call.data.get("dry_run"):
             _LOGGER.info("test_webhook dry_run payload: %s", payload)
