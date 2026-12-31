@@ -40,7 +40,7 @@ def async_register_services(hass: HomeAssistant, coordinator: EvsePushCoordinato
         await coordinator.async_retry_pending()
 
     async def handle_mark_delivered(call: ServiceCall) -> None:
-        coordinator.outbox.clear_pending()
+        await coordinator.outbox.clear_pending()
         _LOGGER.info("queue manually marked as delivered")
 
     hass.services.async_register(DOMAIN, "test_webhook", handle_test_webhook, TEST_WEBHOOK_SCHEMA)

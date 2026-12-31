@@ -116,7 +116,7 @@ class EvsePushCoordinator:
 
         if entity_id == self.config[CONF_EVSE_STATE_ENTITY]:
             if value == PLUG_CONNECTED:
-                self._on_plug_connected()
+                await self._on_plug_connected()
             elif value == PLUG_DISCONNECTED:
                 await self._on_plug_disconnected()
         elif entity_id == self.config[CONF_EVSE_CHARGE_ENTITY]:
@@ -130,8 +130,7 @@ class EvsePushCoordinator:
                 await self._finalize(incomplete=False)
 
     # -- transitions ----------------------------------------------------
-    @callback
-    def _on_plug_connected(self) -> None:
+    async def _on_plug_connected(self) -> None:
         if self.machine.state.value != "idle":
             return
         started_at = utc_now_iso()
@@ -150,7 +149,7 @@ class EvsePushCoordinator:
             )
         )
         # Persist at start: the single mandatory persist moment.
-        self.outbox.open_session({
+        await self.outbox.open_session({
             K_SESSION_ID: self.machine.current.session_id,
             K_STARTED_AT: self.machine.current.started_at,
             K_METER_START_WH: self.machine.current.meter_start_wh,
@@ -166,7 +165,7 @@ class EvsePushCoordinator:
     async def _on_plug_disconnected(self) -> None:
         if self.machine.state.value == "plugged":
             dropped = self.machine.on_plug_disconnected_from_plugged()
-            self.outbox.clear_active_session()
+            await self.outbox.clear_active_session()
             _LOGGER.info("plug pulled without energy, session dropped: %s", dropped.session_id)
             return
         if self.machine.state.value == "charging":
@@ -239,7 +238,7 @@ class EvsePushCoordinator:
             return
         self._cancel_retry_timer()
         session = self.machine.on_meter_end(meter_end_wh)
-        self.outbox.clear_active_session()
+        await self.outbox.clear_active_session()
 
         if meter_end_wh <= session.meter_start_wh:
             # 0-kWh filter: never push, always a diagnostic event (never silent).
@@ -311,11 +310,11 @@ class EvsePushCoordinator:
             self.config.get("timeout", 10),
         )
         if not result.delivered and result.retryable:
-            self.outbox.enqueue(payload)
+            await self.outbox.enqueue(payload)
         return result
 
     async def async_retry_pending(self) -> None:
-        for item in self.outbox.pop_ready(time.time()):
+        for item in await self.outbox.pop_ready(time.time()):
             result = await self.push_now(item["payload"])
             if not result.delivered and result.retryable:
-                self.outbox.requeue(item)
+                await self.outbox.requeue(item)
