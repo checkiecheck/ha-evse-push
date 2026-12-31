@@ -221,7 +221,7 @@ class EvsePushCoordinator:
         rendered = ""
         try:
             rendered = Template(template_str, self.hass).async_render(variables)
-            return json.loads(rendered)
+            return json.loads(str(rendered))
         except (ValueError, json.JSONDecodeError) as err:
             _LOGGER.error("payload template render failed (invalid JSON?): %s | rendered: %s", err, rendered)
             return None
@@ -297,7 +297,7 @@ class EvsePushCoordinator:
         rendered = ""
         try:
             rendered = Template(template_str, self.hass).async_render(variables)
-            return json.loads(rendered)
+            return json.loads(str(rendered))
         except (ValueError, json.JSONDecodeError) as err:
             _LOGGER.error("fake payload render failed: %s | rendered: %s", err, rendered)
             return None
