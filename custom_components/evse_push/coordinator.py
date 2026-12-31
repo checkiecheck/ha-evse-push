@@ -219,12 +219,12 @@ class EvsePushCoordinator:
             "incomplete": incomplete,
         }
         template_str = self.config.get(CONF_TEMPLATE) or DEFAULT_TEMPLATE
+        rendered = ""
         try:
             rendered = Template(template_str, self.hass).async_render(variables)
             return json.loads(rendered)
         except (ValueError, json.JSONDecodeError) as err:
-            _LOGGER.error("payload template render failed (invalid JSON?): %s
-rendered: %s", err, rendered)
+            _LOGGER.error("payload template render failed (invalid JSON?): %s | rendered: %s", err, rendered)
             return None
 
     async def _finalize(self, incomplete: bool) -> None:
